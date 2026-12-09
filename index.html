@@ -101,6 +101,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   <label class="field-label" for="loginPass">পাসওয়ার্ড</label><input id="loginPass" type="password" autocomplete="current-password" placeholder="পাসওয়ার্ড লিখুন">
   <button style="width:100%;margin-top:14px" onclick="login()">অ্যাডমিন / অ্যাকাউন্ট লগইন</button>
   <p id="loginError" class="muted" role="alert" aria-live="polite" style="color:#b72d36;text-align:center"></p>
+  <button type="button" class="secondary" style="width:100%;margin-top:6px" onclick="window.resetAdminPassword()">পাসওয়ার্ড ভুলে গেছেন? রিসেট ইমেইল পাঠান</button>
+  <p id="resetPasswordMsg" class="muted" role="status" aria-live="polite" style="text-align:center"></p>
   <button class="secondary" style="width:100%;margin-top:9px" onclick="loginAsTeacherGuest()">শিক্ষক হিসেবে প্রবেশ (পাসওয়ার্ড লাগবে না)</button>
   <p class="muted" style="text-align:center">শিক্ষকরা শিক্ষার্থী, উপস্থিতি ও ফলাফল দেখতে/প্রিন্ট করতে পারবেন; কোনো তথ্য যোগ, সংশোধন বা মুছতে পারবেন না।</p>
   <div class="notice" style="margin-top:14px">
@@ -212,6 +214,32 @@ async function ensureFirebaseSDK(){
  if(!firebase.firestore)await loadFirebaseScript(base+'firebase-firestore-compat.js');
  if(!window.firebase||!firebase.auth||!firebase.firestore)throw new Error('Firebase SDK সম্পূর্ণভাবে লোড হয়নি। ইন্টারনেট সংযোগ ও Chrome পরীক্ষা করুন।');
 }
+async function resetAdminPassword(){
+ const msg=document.getElementById('resetPasswordMsg');
+ const err=document.getElementById('loginError');
+ if(msg)msg.textContent='';
+ if(err)err.textContent='';
+ const email=document.getElementById('loginUser').value.trim().toLowerCase();
+ if(email!=='protiva2021@gmail.com'){
+  if(msg)msg.textContent='অনুগ্রহ করে অনুমোদিত অ্যাডমিন ইমেইল protiva2021@gmail.com লিখুন।';
+  return;
+ }
+ try{
+  if(cloudInitPromise)await cloudInitPromise;
+  if(!window.firebase||!firebase.auth)throw new Error('Firebase প্রস্তুত হয়নি। ইন্টারনেট পরীক্ষা করে পেজ রিফ্রেশ করুন।');
+  await firebase.auth().sendPasswordResetEmail(email);
+  if(msg)msg.textContent='পাসওয়ার্ড রিসেটের ইমেইল পাঠানো হয়েছে। Gmail-এর Inbox ও Spam ফোল্ডার দেখুন।';
+ }catch(e){
+  const message=e.code==='auth/user-not-found'?'এই ইমেইলে Firebase Authentication অ্যাকাউন্ট পাওয়া যায়নি।':
+   e.code==='auth/invalid-email'?'ইমেইল ঠিকানাটি সঠিক নয়.':
+   e.code==='auth/too-many-requests'?'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন.':
+   e.code==='auth/unauthorized-continue-uri'?'Firebase Authentication-এর অনুমোদিত ডোমেইনে এই GitHub Pages ডোমেইন যোগ করুন.':
+   e.code==='auth/network-request-failed'?'ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন.':e.message;
+  if(msg)msg.textContent='রিসেট ইমেইল পাঠানো যায়নি: '+message;
+ }
+}
+window.resetAdminPassword=resetAdminPassword;
+
 async function connectFirebase(){
  const button=document.getElementById('connectFirebaseBtn');
  if(button){button.disabled=true;button.textContent='Firebase প্রস্তুত হচ্ছে...';}
