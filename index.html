@@ -211,7 +211,7 @@ async function ensureFirebaseSDK(){
  if(!firebase.firestore)await loadFirebaseScript(base+'firebase-firestore-compat.js');
  if(!window.firebase||!firebase.auth||!firebase.firestore)throw new Error('Firebase SDK সম্পূর্ণভাবে লোড হয়নি। ইন্টারনেট সংযোগ ও Chrome পরীক্ষা করুন।');
 }
-async function connectFirebase(){
+async async function connectFirebase(){
  const button=document.getElementById('connectFirebaseBtn');
  if(button){button.disabled=true;button.textContent='Firebase প্রস্তুত হচ্ছে...';}
  setCloudStatus('Firebase SDK পরীক্ষা করা হচ্ছে...');
@@ -297,7 +297,7 @@ window.addEventListener('error',e=>{if(e&&e.message)setCloudStatus('অ্যা
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function bn(n){return String(n).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d])}
 function completeLogin(found){currentUser=found;document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden');document.getElementById('welcome').textContent=`স্বাগতম, ${found.name} (${found.role})${found.readOnly?' · শুধু দেখার অনুমতি':''}`;setupRole();renderAll();showPage('home',document.querySelector('[data-page="home"]'))}
-async function login(){
+async async function login(){
  const err=document.getElementById('loginError');err.textContent='';
  const email=document.getElementById('loginUser').value.trim().toLowerCase();
  const password=document.getElementById('loginPass').value;
