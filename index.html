@@ -699,6 +699,9 @@ function renderInfoRequests(){
 }
 function setRequestStatus(id,status){if(!requireAdmin('আবেদনের অবস্থা পরিবর্তন'))return;const a=db.infoRequests.find(x=>x.id===id);if(a){a.status=status;saveDB();renderInfoRequests()}}
 
+// Explicitly expose inline login handlers on window to avoid name collisions with #login element.
+window.login=login;
+window.loginAsTeacherGuest=loginAsTeacherGuest;
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!document.getElementById('login').classList.contains('hidden'))login()});
 </script>
 </body></html>
