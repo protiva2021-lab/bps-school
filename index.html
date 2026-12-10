@@ -624,7 +624,7 @@ function compressAdmissionPhoto(file){
  // পাসপোর্ট ছবির ৩৫:৪৫ মিমি অনুপাত = ৭:৯; ছবির মাঝখান থেকে অনুপাতমতো crop করে ৭০০×৯০০ পিক্সেলে সংরক্ষণ।
  return new Promise((resolve,reject)=>{if(!file){resolve('');return}const reader=new FileReader();reader.onerror=reject;reader.onload=()=>{const img=new Image();img.onerror=reject;img.onload=()=>{const ratio=7/9;let sw=img.width,sh=img.height,sx=0,sy=0;if(sw/sh>ratio){sw=sh*ratio;sx=(img.width-sw)/2}else{sh=sw/ratio;sy=(img.height-sh)/2}const c=document.createElement('canvas');c.width=420;c.height=540;const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(img,sx,sy,sw,sh,0,0,420,540);resolve(c.toDataURL('image/jpeg',.70))};img.src=reader.result};reader.readAsDataURL(file)});
 }
-async async function submitAdmission(){
+async function submitAdmission(){
  const submitBtn=document.querySelector('button[onclick="submitAdmission()"]');
  const v=id=>document.getElementById(id).value.trim(),nameBn=v('adNameBn'),nameEn=v('adNameEn'),name=[nameBn,nameEn].filter(Boolean).join(' / '),cls=v('adClass'),guardianBn=v('adGuardianBn'),guardianEn=v('adGuardianEn'),guardian=[guardianBn,guardianEn].filter(Boolean).join(' / '),phone=v('adPhone'),addressBn=v('adAddressBn'),addressEn=v('adAddressEn'),address=[addressBn,addressEn].filter(Boolean).join(' / '),previousBn=v('adPrevBn'),previousEn=v('adPrevEn'),previous=[previousBn,previousEn].filter(Boolean).join(' / '),file=document.getElementById('adPhoto').files?.[0];
  if(!name||!cls||!guardian||!phone||!address){alert('বাংলা অথবা ইংরেজিতে শিক্ষার্থীর নাম, অভিভাবকের নাম ও ঠিকানা লিখুন; শ্রেণি ও মোবাইল নম্বরও পূরণ করুন।');return}
