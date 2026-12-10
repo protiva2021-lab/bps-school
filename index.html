@@ -171,31 +171,39 @@ let cloudInitPromise=null;
 let cloudWriteQueue=Promise.resolve(), cloudWriteRevision=0;
 if(db.users?.some(u=>u.role==='অ্যাডমিন')){const adminUser=db.users.find(u=>u.role==='অ্যাডমিন');adminUser.username='412051701';adminUser.name='MOHAMMED ABDUR RAHIM';delete adminUser.password;}
 function loadDB(){try{const saved=JSON.parse(localStorage.getItem(KEY));const data=saved?{...JSON.parse(JSON.stringify(initial)),...saved,admissions:saved.admissions||[],infoRequests:saved.infoRequests||[],teachers:saved.teachers||[],examRoutines:saved.examRoutines||[]}:JSON.parse(JSON.stringify(initial));(data.users||[]).forEach(u=>delete u.password);return data}catch(e){return JSON.parse(JSON.stringify(initial))}}
-function saveDB(){
+function saveDB(requireCloud=false){
  const payload=JSON.stringify(db);
  try{localStorage.setItem(KEY,payload);}
- catch(e){setCloudStatus('এই ডিভাইসে জায়গার অভাবে স্থানীয়ভাবে সংরক্ষণ হয়নি। পুরোনো ছবি/তথ্য কমাতে হবে।',true);}
- if(cloudReady&&!applyingCloudData&&cloudDb&&firebase.auth().currentUser&&firebase.auth().currentUser.email?.toLowerCase()==='protiva2021@gmail.com'){
-  // একই সময়ে একাধিক পরিবর্তন হলে আগের অনুরোধের পরে সর্বশেষ তথ্য লিখুন।
-  const revision=++cloudWriteRevision;
-  const bytes=new Blob([payload]).size;
-  if(bytes>950000){
-   setCloudStatus('ক্লাউডে সংরক্ষণ হয়নি: তথ্য ও ছবির মোট আকার Firestore-এর ১ MB সীমার কাছাকাছি/বেশি। ছবি ছোট করে আবার চেষ্টা করুন।',true);
-   return;
-  }
-  cloudWriteQueue=cloudWriteQueue.catch(()=>{}).then(()=>
-   cloudDb.collection('bps_school').doc('main').set((()=>{const safe=JSON.parse(payload);safe.users=(safe.users||[]).map(u=>{const x={...u};delete x.password;return x;});return safe;})())
-  ).then(()=>{
-   if(revision===cloudWriteRevision)setCloudStatus('ক্লাউডে সব তথ্য সংরক্ষিত হয়েছে।');
-  }).catch(e=>{
-   const reason=e.code==='permission-denied'
-    ?'Firestore Security Rules অনুমতি দিচ্ছে না।'
-    :e.code==='unavailable'
-     ?'ইন্টারনেট বা Firebase সার্ভারে সংযোগ নেই।'
-     :e.message;
-   if(revision===cloudWriteRevision)setCloudStatus('ক্লাউডে সংরক্ষণ হয়নি: '+reason,true);
-  });
+ catch(e){
+  setCloudStatus('এই ডিভাইসে জায়গার অভাবে স্থানীয়ভাবে সংরক্ষণ হয়নি।',true);
+  if(requireCloud)return Promise.reject(e);
  }
+ if(!cloudReady||applyingCloudData||!cloudDb||!firebase.auth().currentUser||firebase.auth().currentUser.email?.toLowerCase()!=='protiva2021@gmail.com'){
+  if(requireCloud)return Promise.reject(new Error('অ্যাডমিন Firebase ক্লাউড সংযোগ প্রস্তুত নয়।'));
+  return Promise.resolve(false);
+ }
+ const revision=++cloudWriteRevision;
+ const bytes=new Blob([payload]).size;
+ if(bytes>950000){
+  const e=new Error('তথ্য ও ছবির মোট আকার Firestore-এর ১ MB সীমার বেশি।');
+  setCloudStatus('ক্লাউডে সংরক্ষণ হয়নি: '+e.message,true);
+  return requireCloud?Promise.reject(e):Promise.resolve(false);
+ }
+ const safe=JSON.parse(payload);
+ safe.users=(safe.users||[]).map(u=>{const x={...u};delete x.password;return x;});
+ const write=cloudWriteQueue.catch(()=>{}).then(()=>
+  cloudDb.collection('bps_school').doc('main').set(safe)
+ );
+ cloudWriteQueue=write;
+ return write.then(()=>{
+  if(revision===cloudWriteRevision)setCloudStatus('ক্লাউডে সব তথ্য সংরক্ষিত হয়েছে।');
+  return true;
+ }).catch(e=>{
+  const reason=e.code==='permission-denied'?'Firestore Security Rules অনুমতি দিচ্ছে না。':e.code==='unavailable'?'ইন্টারনেট বা Firebase সার্ভারে সংযোগ নেই।':e.message;
+  if(revision===cloudWriteRevision)setCloudStatus('ক্লাউডে সংরক্ষণ হয়নি: '+reason,true);
+  if(requireCloud)throw e;
+  return false;
+ });
 }
 function setCloudStatus(message,error=false){const el=document.getElementById('cloudStatus');if(el){el.textContent=message;el.style.color=error?'#b72d36':'#176b3a';}}
 function loadFirebaseScript(src){
@@ -616,11 +624,35 @@ function compressAdmissionPhoto(file){
  // পাসপোর্ট ছবির ৩৫:৪৫ মিমি অনুপাত = ৭:৯; ছবির মাঝখান থেকে অনুপাতমতো crop করে ৭০০×৯০০ পিক্সেলে সংরক্ষণ।
  return new Promise((resolve,reject)=>{if(!file){resolve('');return}const reader=new FileReader();reader.onerror=reject;reader.onload=()=>{const img=new Image();img.onerror=reject;img.onload=()=>{const ratio=7/9;let sw=img.width,sh=img.height,sx=0,sy=0;if(sw/sh>ratio){sw=sh*ratio;sx=(img.width-sw)/2}else{sh=sw/ratio;sy=(img.height-sh)/2}const c=document.createElement('canvas');c.width=420;c.height=540;const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(img,sx,sy,sw,sh,0,0,420,540);resolve(c.toDataURL('image/jpeg',.70))};img.src=reader.result};reader.readAsDataURL(file)});
 }
-async function submitAdmission(){
+async async function submitAdmission(){
+ const submitBtn=document.querySelector('button[onclick="submitAdmission()"]');
  const v=id=>document.getElementById(id).value.trim(),nameBn=v('adNameBn'),nameEn=v('adNameEn'),name=[nameBn,nameEn].filter(Boolean).join(' / '),cls=v('adClass'),guardianBn=v('adGuardianBn'),guardianEn=v('adGuardianEn'),guardian=[guardianBn,guardianEn].filter(Boolean).join(' / '),phone=v('adPhone'),addressBn=v('adAddressBn'),addressEn=v('adAddressEn'),address=[addressBn,addressEn].filter(Boolean).join(' / '),previousBn=v('adPrevBn'),previousEn=v('adPrevEn'),previous=[previousBn,previousEn].filter(Boolean).join(' / '),file=document.getElementById('adPhoto').files?.[0];
  if(!name||!cls||!guardian||!phone||!address){alert('বাংলা অথবা ইংরেজিতে শিক্ষার্থীর নাম, অভিভাবকের নাম ও ঠিকানা লিখুন; শ্রেণি ও মোবাইল নম্বরও পূরণ করুন।');return}
  if(file&&!file.type.startsWith('image/')){alert('সঠিক ছবি নির্বাচন করুন।');return}
- try{const photo=await compressAdmissionPhoto(file);const application={id:Date.now(),name,nameBn,nameEn,dob:v('adDob'),cls,previous,previousBn,previousEn,guardian,guardianBn,guardianEn,phone,address,addressBn,addressEn,photo,status:'নতুন আবেদন',date:new Date().toLocaleDateString('bn-BD')};db.admissions.unshift(application);saveDB();['adNameBn','adNameEn','adDob','adClass','adPrevBn','adPrevEn','adGuardianBn','adGuardianEn','adPhone','adAddressBn','adAddressEn'].forEach(k=>document.getElementById(k).value='');document.getElementById('adPhoto').value='';document.getElementById('adPhotoPreview').src='';document.getElementById('adPhotoPreview').style.display='none';document.getElementById('adMsg').textContent='আপনার ভর্তি আবেদন সফলভাবে জমা হয়েছে। নিচের বোতামে চাপ দিয়ে ফরমটি PDF হিসেবে সংরক্ষণ বা প্রিন্ট করতে পারবেন।';const printBtn=document.getElementById('applicantPrintBtn');printBtn.dataset.id=String(application.id);printBtn.classList.remove('hidden');}catch(e){alert('ছবি সংরক্ষণ করা যায়নি। অন্য ছবি দিয়ে চেষ্টা করুন।')}
+ if(!cloudReady||!cloudDb||!firebase.auth().currentUser||firebase.auth().currentUser.email?.toLowerCase()!=='protiva2021@gmail.com'){alert('আবেদন জমা দেওয়ার আগে অ্যাডমিন Firebase ক্লাউড সংযোগ সম্পন্ন হতে হবে। তথ্য মুছে যাবে না।');return}
+ if(submitBtn){submitBtn.disabled=true;submitBtn.textContent='আবেদন সংরক্ষণ হচ্ছে...';}
+ let application=null;
+ try{
+  const photo=await compressAdmissionPhoto(file);
+  application={id:Date.now(),name,nameBn,nameEn,dob:v('adDob'),cls,previous,previousBn,previousEn,guardian,guardianBn,guardianEn,phone,address,addressBn,addressEn,photo,status:'নতুন আবেদন',date:new Date().toLocaleDateString('bn-BD')};
+  db.admissions.unshift(application);
+  const saved=await saveDB(true);
+  if(!saved)throw new Error('Firebase-এ আবেদন সংরক্ষণ নিশ্চিত করা যায়নি।');
+  ['adNameBn','adNameEn','adDob','adClass','adPrevBn','adPrevEn','adGuardianBn','adGuardianEn','adPhone','adAddressBn','adAddressEn'].forEach(k=>document.getElementById(k).value='');
+  document.getElementById('adPhoto').value='';
+  document.getElementById('adPhotoPreview').src='';
+  document.getElementById('adPhotoPreview').style.display='none';
+  document.getElementById('adMsg').textContent='আপনার ভর্তি আবেদন সফলভাবে ক্লাউডে জমা হয়েছে। নিচের বোতামে চাপ দিয়ে ফরমটি PDF হিসেবে সংরক্ষণ বা প্রিন্ট করতে পারবেন।';
+  const printBtn=document.getElementById('applicantPrintBtn');printBtn.dataset.id=String(application.id);printBtn.classList.remove('hidden');
+ }catch(e){
+  if(application){db.admissions=db.admissions.filter(a=>String(a.id)!==String(application.id));try{localStorage.setItem(KEY,JSON.stringify(db));}catch(_){}}
+  const reason=e.code==='permission-denied'?'Firestore Security Rules অনুমতি দিচ্ছে না।':e.message||'অজানা সমস্যা';
+  document.getElementById('adMsg').textContent='আবেদন সংরক্ষণ হয়নি: '+reason+' আপনার পূরণ করা তথ্য ফরমে রাখা হয়েছে; ঠিক করে আবার জমা দিন।';
+  setCloudStatus('ভর্তি আবেদন ক্লাউডে সংরক্ষণ হয়নি: '+reason,true);
+  alert('আবেদন জমা হয়নি। আপনার ফরমের তথ্য মুছে ফেলা হয়নি। সমস্যা: '+reason);
+ }finally{
+  if(submitBtn){submitBtn.disabled=false;submitBtn.textContent='ভর্তি আবেদন জমা দিন / Submit Admission Application';}
+ }
 }
 function submitInfoRequest(){
  const v=id=>document.getElementById(id).value.trim();
