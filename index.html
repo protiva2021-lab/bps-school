@@ -248,7 +248,7 @@ async function resetAdminPassword(){
 }
 window.resetAdminPassword=resetAdminPassword;
 
-async async function connectFirebase(){
+async function connectFirebase(){
  const button=document.getElementById('connectFirebaseBtn');
  if(button){button.disabled=true;button.textContent='Firebase প্রস্তুত হচ্ছে...';}
  setCloudStatus('Firebase SDK পরীক্ষা করা হচ্ছে...');
